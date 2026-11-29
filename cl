@@ -534,7 +534,7 @@ swap_next() {
 
 menu() {
   # from: swap source while picking its target with the arrow keys.
-  local key rest n p ps l i sel=0 redo=1 lines=() from= ESC_T=1
+  local key rest n p ps l i sel=0 redo=1 lines=() from= ESC_T=1 loaded
   # bash 3.2 read -t takes whole seconds only, so a lone ESC waits 1 s there.
   ((BASH_VERSINFO[0] >= 4)) && ESC_T=0.05
   # Hidden cursor while browsing; shown again on exit, launch and text prompts.
@@ -545,7 +545,7 @@ menu() {
     if ((redo)); then
       lines=()
       while IFS= read -r l; do lines+=("$l"); done < <(table)
-      FORCE= redo=0
+      FORCE= redo=0 loaded=$SECONDS
       ps=($(profiles))
       ((sel >= ${#ps[@]})) && sel=$((${#ps[@]} - 1))
     fi
@@ -583,7 +583,10 @@ menu() {
       g manage; k h hold; k n new; k x remove; k w swap; k s sync
       g more; k b bypass; k t ttl; k r refresh; k q quit
     fi
-    read -rsn1 key
+    # Reload 5 min after the last load, keys or not; read status > 128 is the timeout.
+    n=$((loaded + 300 - SECONDS))
+    ((n > 0)) || { redo=1; continue; }
+    read -rsn1 -t "$n" key || { (($? > 128)) && redo=1 && continue; }
     # Arrow keys arrive as ESC [ A. ESC alone or ESC ESC is a plain ESC; ESC plus another key (Alt+key) is ignored.
     [[ $key == $'\e' ]] && { read -rsn2 -t "$ESC_T" rest; [[ -z $rest || ${rest:0:1} == $'\e' ]] || key+=$rest; }
     echo
