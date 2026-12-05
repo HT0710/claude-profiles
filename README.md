@@ -57,7 +57,7 @@ If you cloned the repo, link the file instead of downloading it, so `git pull` k
 | `cl` | Opens the menu. It reloads the usage table every 5 minutes, and `r` reloads it now. |
 | `cl <name> [args]` | Opens a profile. Extra arguments go to `claude`, so `cl c -r` resumes a session. |
 | `cl auto [args]` | Opens the best profile, as marked with `★ best`. |
-| `cl ls [-r]` | Prints the usage table. Results are cached for 60 seconds; `-r` skips the cache. |
+| `cl ls` | Prints the usage table with fresh numbers. |
 | `cl new <name>` | Creates `~/.claude-<name>` and opens it so you can log in. |
 | `cl sync [-n]` | Links missing shared files into every profile. `-n` only lists them. |
 | `cl rm <name>` | Moves a profile folder to the trash after you type its name. |

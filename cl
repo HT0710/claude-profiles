@@ -21,7 +21,7 @@ cl                  menu
 cl <name> [args]    open profile (main = ~/.claude), args go to claude
 cl auto [args]      open the profile with most room left
                     --ttl 5m|1h before or right after the name or auto: prompt cache TTL for this run
-cl ls [-r]          usage table (-r: skip 60 s cache)
+cl ls               usage table
 cl new <name>       create ~/.claude-<name>, then open it to log in
 cl sync [-n]        link missing shared files into every profile (-n: dry run)
 cl rm <name>        move a profile to the trash
@@ -387,7 +387,7 @@ hold() {
       n=$fs
       [[ $how == week ]] && n=$ws
       [[ $n != - ]] || die "$p has no $([[ $how == week ]] && echo weekly || echo 5-hour) reset time"
-      ((n > 0)) || die "$p's reset time has passed; run cl ls -r and retry"
+      ((n > 0)) || die "$p's reset time has passed; run cl ls and retry"
       end=$((now + (n > 60 ? n : 60)))
       ;;
     *[0-9][mhd])
@@ -541,6 +541,8 @@ menu() {
   printf '\e[?25l'
   trap 'printf "\e[?25h"' EXIT
   trap 'exit 130' INT TERM
+  # Opening and the timed reload fetch fresh numbers; redraws after menu actions reuse the cache.
+  FORCE=1
   while :; do
     if ((redo)); then
       lines=()
@@ -585,8 +587,8 @@ menu() {
     fi
     # Reload 5 min after the last load, keys or not; read status > 128 is the timeout.
     n=$((loaded + 300 - SECONDS))
-    ((n > 0)) || { redo=1; continue; }
-    read -rsn1 -t "$n" key || { (($? > 128)) && redo=1 && continue; }
+    ((n > 0)) || { FORCE=1 redo=1; continue; }
+    read -rsn1 -t "$n" key || { (($? > 128)) && FORCE=1 redo=1 && continue; }
     # Arrow keys arrive as ESC [ A. ESC alone or ESC ESC is a plain ESC; ESC plus another key (Alt+key) is ignored.
     [[ $key == $'\e' ]] && { read -rsn2 -t "$ESC_T" rest; [[ -z $rest || ${rest:0:1} == $'\e' ]] || key+=$rest; }
     echo
@@ -679,7 +681,7 @@ done
 case ${1:-} in
   '') menu ;;
   ls)
-    [[ ${2:-} == -r ]] && FORCE=1
+    FORCE=1
     table
     ;;
   auto)
