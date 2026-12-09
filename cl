@@ -185,7 +185,10 @@ table() {
   local p e top w=6 key amt run n
   fetch_all
   top=$(pick_best)
-  run=$(running | cut -d' ' -f1)
+  # Sessions only: Claude Code writes sessions/<pid>.json for each one, and claude -p or SDK runs say entrypoint sdk-*; subcommands write none.
+  run=$(running | while read -r p n; do
+    jq -e '(.entrypoint // "") | startswith("sdk") | not' "$(dir_of "$p")/sessions/$n.json" >/dev/null 2>&1 && echo "$p"
+  done)
   for p in $(profiles); do ((${#p} > w)) && w=${#p}; done
   printf '%s  %-*s  %-4s  %-28s %-27s %-27s%s\n' "$D" "$w" name open account '5-hour' 'weekly' "$R"
   for p in $(profiles); do
