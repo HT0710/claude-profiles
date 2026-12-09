@@ -469,11 +469,12 @@ download() {
 
 # Refreshes $CACHE/latest, the latest cl, at most once a day; the menu compares it with this file.
 check_update() {
-  local f="$CACHE/latest"
+  local f="$CACHE/latest" t
   cloned && return
   [[ -f $f ]] && (($(date +%s) - $(mtime "$f") < 86400)) && return
   mkdir -p "$CACHE" && chmod 700 "$CACHE"
-  if download "$f.$$"; then mv "$f.$$" "$f"; else rm -f "$f.$$"; fi
+  t=$(mktemp "$f.XXXXXX") || return
+  if download "$t"; then mv "$t" "$f"; else rm -f "$t"; fi
 }
 
 update() {
@@ -481,6 +482,9 @@ update() {
   cloned && die "$0 is a link or in a git clone; update its source instead, e.g. with git pull"
   dir=$(dirname "$0")
   t=$(mktemp "$dir/.cl-update.XXXXXX") || die "can't write to $dir"
+  # Ctrl-C or kill mid-download would leave the temp copy behind; after mv it is gone already.
+  trap "rm -f $(printf %q "$t")" EXIT
+  trap 'exit 130' INT TERM
   download "$t" || { rm -f "$t"; die "download failed; nothing changed"; }
   cmp -s "$t" "$0" && { rm -f "$t"; echo "cl is up to date"; return; }
   # mv swaps the file in one step, so a cl that is running keeps reading its old copy.
