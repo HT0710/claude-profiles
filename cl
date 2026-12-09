@@ -8,9 +8,10 @@ CONF="${XDG_CONFIG_HOME:-$HOME/.config}/cl/config"
 TTL=60
 OS=$(uname)
 FORCE=
-RESERVED=" main ls auto new sync rm swap bypass ttl hold release help __names "
+RESERVED=" main ls auto new sync rm swap bypass ttl hold release update help __names "
 # Settings overlay of an OpenRouter API-key profile; holds the key, so mode 600.
 OVL=openrouter.json
+SRC=https://raw.githubusercontent.com/HT0710/claude-profiles/main/cl
 
 die() { echo "cl: $*" >&2; exit 1; }
 command -v jq >/dev/null || die "jq missing (mac: brew install jq)"
@@ -32,6 +33,7 @@ cl ttl [5m|1h|default]
 cl hold <name> [release|reset|week|30m|2h|1d]
                     keep a profile out of auto and best: until release, its 5-hour or weekly reset, or a time
 cl release <name>   end a hold
+cl update           replace cl with the latest version from GitHub
 EOF
 }
 
@@ -455,6 +457,37 @@ ttl() {
   echo "cache ttl: $(t=$(ttl_conf); echo "${t:-default}")"
 }
 
+# A link or a git clone is updated at its source, e.g. with git pull, not by cl update.
+cloned() { [[ -L $0 || -e $(dirname "$0")/.git ]]; }
+
+# Downloads the latest cl to $1; fails unless it looks like a whole cl script.
+download() {
+  curl -fsSL --max-time 30 "$SRC" -o "$1" && [[ $(head -n1 "$1") == '#!/usr/bin/env bash' ]] &&
+    [[ $(tail -n1 "$1") == '# end of cl' ]] && bash -n "$1"
+}
+
+# Refreshes $CACHE/latest, the latest cl, at most once a day; the menu compares it with this file.
+check_update() {
+  local f="$CACHE/latest"
+  cloned && return
+  [[ -f $f ]] && (($(date +%s) - $(mtime "$f") < 86400)) && return
+  mkdir -p "$CACHE" && chmod 700 "$CACHE"
+  if download "$f.$$"; then mv "$f.$$" "$f"; else rm -f "$f.$$"; fi
+}
+
+update() {
+  local dir t
+  cloned && die "$0 is a link or in a git clone; update its source instead, e.g. with git pull"
+  dir=$(dirname "$0")
+  t=$(mktemp "$dir/.cl-update.XXXXXX") || die "can't write to $dir"
+  download "$t" || { rm -f "$t"; die "download failed; nothing changed"; }
+  cmp -s "$t" "$0" && { rm -f "$t"; echo "cl is up to date"; return; }
+  # mv swaps the file in one step, so a cl that is running keeps reading its old copy.
+  chmod 755 "$t" && mv "$t" "$0" || { rm -f "$t"; die "replacing $0 failed"; }
+  rm -f "$CACHE/latest"
+  echo "updated $0"
+}
+
 launch() {
   local p=$1 d
   shift
@@ -552,6 +585,8 @@ menu() {
   FORCE=1
   while :; do
     if ((redo)); then
+      # Outer ( ) keeps it out of this shell's jobs; table's wait would spin on it in bash 5.3.
+      (check_update >/dev/null 2>&1 &)
       lines=()
       while IFS= read -r l; do lines+=("$l"); done < <(table)
       FORCE= redo=0 loaded=$SECONDS
@@ -564,6 +599,7 @@ menu() {
     if [[ -n ${CLAUDE_CODE_PROMPT_CACHE_TTL:-} ]]; then printf '   %scache %s (env)%s' "$B$CYN" "$CLAUDE_CODE_PROMPT_CACHE_TTL" "$R"
     else n=$(ttl_conf) && [[ -n $n ]] && printf '   %scache %s%s' "$B$CYN" "$n" "$R"; fi
     bypass_on && printf '   %s%sbypass on%s' "$B" "$RED" "$R"
+    ! cloned && [[ -f $CACHE/latest ]] && ! cmp -s "$CACHE/latest" "$0" && printf '   %s%supdate available: cl update%s' "$B" "$YEL" "$R"
     [[ -n $from ]] && printf '   %s%sswap %s with:%s' "$B" "$YEL" "$from" "$R"
     printf '\n\n'
     echo " ${lines[0]}"
@@ -707,8 +743,11 @@ case ${1:-} in
   ttl) ttl "${2:-}" ;;
   hold) hold "${2:-}" "${3:-}" ;;
   release) release "${2:-}" ;;
+  update) update ;;
   # For the zsh completion in _cl.
   __names) profiles ;;
   -h | --help | help) usage ;;
   *) launch "$@" ;;
 esac
+# cl update installs a download only when it ends with the next line, so keep it last.
+# end of cl
