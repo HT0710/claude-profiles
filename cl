@@ -461,9 +461,10 @@ ttl() {
 cloned() { [[ -L $0 || -e $(dirname "$0")/.git ]]; }
 
 # Downloads the latest cl to $1; fails unless it looks like a whole cl script.
+# The last line is the esac that closes the command dispatch; a copy cut at a line break can still pass bash -n.
 download() {
   curl -fsSL --max-time 30 "$SRC" -o "$1" && [[ $(head -n1 "$1") == '#!/usr/bin/env bash' ]] &&
-    [[ $(tail -n1 "$1") == '# end of cl' ]] && bash -n "$1"
+    [[ $(tail -n1 "$1") == esac ]] && bash -n "$1"
 }
 
 # Refreshes $CACHE/latest, the latest cl, at most once a day; the menu compares it with this file.
@@ -749,5 +750,3 @@ case ${1:-} in
   -h | --help | help) usage ;;
   *) launch "$@" ;;
 esac
-# cl update installs a download only when it ends with the next line, so keep it last.
-# end of cl
