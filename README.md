@@ -26,6 +26,8 @@ chmod +x ~/.local/bin/cl
 
 Make sure `~/.local/bin` is in your `PATH`. On macOS, install `jq` with `brew install jq` if it is missing.
 
+To update, run `cl update`. The menu checks GitHub once a day and shows `update available` when a newer `cl` is out. `cl` never replaces itself without `cl update`. If `cl` is a link or sits in a git clone, update it with `git pull` instead.
+
 ### Zsh completion
 
 `_cl` completes commands with descriptions, profile names and hold times. Put it in a folder in your `fpath`, then register it in `~/.zshrc`:
@@ -66,6 +68,7 @@ If you cloned the repo, link the file instead of downloading it, so `git pull` k
 | `cl ttl [5m\|1h\|default]` | Shows or sets the prompt cache TTL. Also `t` in the menu. |
 | `cl hold <name> [release\|reset\|week\|30m\|2h\|1d]` | Keeps a profile out of `★ best` and `cl auto`. Also `h` in the menu. |
 | `cl release <name>` | Ends a hold. |
+| `cl update` | Replaces `cl` with the latest version from GitHub. |
 
 ## Picking the best profile
 

@@ -16,6 +16,7 @@ _cl() {
     'ttl:show or set the prompt cache TTL'
     'hold:keep a profile out of auto and best'
     'release:end a hold'
+    'update:replace cl with the latest version'
     'help:show usage'
   )
   holds=(
@@ -51,7 +52,7 @@ _cl() {
     ttl) ((CURRENT == 3)) && _values 'ttl' 5m 1h default ;;
     sync) ((CURRENT == 3)) && _values 'option' '-n[dry run]' ;;
     new) ((CURRENT == 3)) && _message 'new profile name' ;;
-    help | -h | --help | ls) ;;
+    help | -h | --help | ls | update) ;;
     *)
       [[ $words[3] == --ttl ]] && ((CURRENT == 4)) && { _values 'ttl' 5m 1h; return; }
       local -a flags=(
