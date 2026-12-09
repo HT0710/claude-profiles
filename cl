@@ -182,17 +182,21 @@ pick_best() {
 }
 
 table() {
-  local p e top w=6 key amt
+  local p e top w=6 key amt run n
   fetch_all
   top=$(pick_best)
+  run=$(running | cut -d' ' -f1)
   for p in $(profiles); do ((${#p} > w)) && w=${#p}; done
-  printf '%s  %-*s  %-28s %-27s %-27s%s\n' "$D" "$w" name account '5-hour' 'weekly' "$R"
+  printf '%s  %-*s  %-4s  %-28s %-27s %-27s%s\n' "$D" "$w" name open account '5-hour' 'weekly' "$R"
   for p in $(profiles); do
     key=; [[ -f $(dir_of "$p")/$OVL ]] && key=1
     e=$(jq -r '.oauthAccount.emailAddress // "(no login)"' "$(cfg_of "$p")" 2>/dev/null || echo "(no login)")
     [[ -n $key ]] && e="OpenRouter key"
     ((${#e} > 28)) && e="${e:0:26}.."
-    printf '  %s%-*s%s  %s%-28s%s ' "$CYN" "$w" "$p" "$R" "$B" "$e" "$R"
+    # Open claude sessions on this profile; blank when none.
+    n=$(grep -cxF -- "$p" <<<"$run")
+    ((n)) || n=
+    printf '  %s%-*s%s  %-4s  %s%-28s%s ' "$CYN" "$w" "$p" "$R" "$n" "$B" "$e" "$R"
     usage_of "$p"
     if [[ -n $key ]]; then
       if [[ $err == '$'* ]]; then

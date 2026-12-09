@@ -5,11 +5,11 @@
 ```text
  ◆ Claude profiles  4 profiles · 15:28
 
-   name   account                      5-hour                      weekly
-   main   work@example.com             ━━━━━━━━━━━━   0% 3h 25m    ━━━━━━━━━━━━  94% 1d 19h
-▌  b      me@example.com               ━━━━━━━━━━━━   9% 4h 25m    ━━━━━━━━━━━━  77% 4d 4h     ★ best
-   c      alt@example.com              ━━━━━━━━━━━━   2% 4h 15m    ━━━━━━━━━━━━ 100% 25m       ● full
-   d      (no login)
+   name   open  account                      5-hour                      weekly
+   main   1     work@example.com             ━━━━━━━━━━━━   0% 3h 25m    ━━━━━━━━━━━━  94% 1d 19h
+▌  b      2     me@example.com               ━━━━━━━━━━━━   9% 4h 25m    ━━━━━━━━━━━━  77% 4d 4h     ★ best
+   c            alt@example.com              ━━━━━━━━━━━━   2% 4h 15m    ━━━━━━━━━━━━ 100% 25m       ● full
+   d            (no login)
 
     open  ↑↓ ⏎ select  1-9 number  c resume  a auto     manage  h hold  n new  x remove  w swap  s sync     more  b bypass  t ttl  r refresh  q quit
 ```
@@ -57,7 +57,7 @@ If you cloned the repo, link the file instead of downloading it, so `git pull` k
 | `cl` | Opens the menu. It reloads the usage table every 5 minutes, and `r` reloads it now. |
 | `cl <name> [args]` | Opens a profile. Extra arguments go to `claude`, so `cl c -r` resumes a session. |
 | `cl auto [args]` | Opens the best profile, as marked with `★ best`. |
-| `cl ls` | Prints the usage table with fresh numbers. |
+| `cl ls` | Prints the usage table with fresh numbers. The `open` column counts the Claude Code sessions running on each profile. |
 | `cl new <name>` | Creates `~/.claude-<name>` and opens it so you can log in. |
 | `cl sync [-n]` | Links missing shared files into every profile. `-n` only lists them. |
 | `cl rm <name>` | Moves a profile folder to the trash after you type its name. |
