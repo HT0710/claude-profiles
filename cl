@@ -264,6 +264,18 @@ running() {
 
 cwd_of() { readlink "/proc/$1/cwd" 2>/dev/null || lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; }
 
+# Lists open claude sessions on profiles $1 and $2 ($2 optional); fails when there are none.
+list_open() {
+  local busy p pid
+  busy=$(running | awk -v a="$1" -v b="${2:-}" '$1 == a || $1 == b')
+  [[ -n $busy ]] || return 1
+  printf '%s! Open claude sessions on these profiles:%s\n' "$YEL" "$R"
+  printf '  %-8s %-8s %-11s %s\n' profile pid uptime folder
+  while read -r p pid; do
+    printf '  %-8s %-8s %-11s %s\n' "$p" "$pid" "$(ps -o etime= -p "$pid" | tr -d ' ')" "$(cwd_of "$pid" | sed "s|^$HOME|~|")"
+  done <<<"$busy"
+}
+
 # Exchanges files $1 and $2; either may be missing.
 xchg() {
   [[ -e $1 ]] && mv "$1" "$1.cl-swap"
@@ -273,7 +285,7 @@ xchg() {
 }
 
 swap() {
-  local a=${1:-} b=${2:-} p busy ans ts t f
+  local a=${1:-} b=${2:-} p ans ts t f
   # Account-tied keys in .claude.json; everything else (projects, settings) stays put.
   local acct='def acct: .key == "oauthAccount" or (.key | test("^cached|Cache$|^passes"));'
   [[ -n $a && -n $b && $a != "$b" ]] || die "usage: cl swap <a> <b>"
@@ -287,13 +299,7 @@ swap() {
     [[ -f $(dir_of "$p")/.credentials.json ]] || die "'$p' has no login"
     [[ -f $(cfg_of "$p") ]] || die "'$p' has no $(cfg_of "$p")"
   done
-  busy=$(running | awk -v a="$a" -v b="$b" '$1 == a || $1 == b')
-  if [[ -n $busy ]]; then
-    printf '%s! Open claude sessions on these profiles:%s\n' "$YEL" "$R"
-    printf '  %-8s %-8s %-11s %s\n' profile pid uptime folder
-    while read -r p f; do
-      printf '  %-8s %-8s %-11s %s\n' "$p" "$f" "$(ps -o etime= -p "$f" | tr -d ' ')" "$(cwd_of "$f" | sed "s|^$HOME|~|")"
-    done <<<"$busy"
+  if list_open "$a" "$b"; then
     # A running session saves its own login when its token renews, which can undo or mix the swap.
     printf '%sThese keep their old account until restarted, and may write it back when their token renews.%s\n' "$YEL" "$R"
   fi
@@ -541,6 +547,8 @@ remove() {
   valid "$p"
   d=$(dir_of "$p")
   [[ -d $d ]] || die "no profile '$p'"
+  # An open session writes its files again after the move, which brings back a half-empty profile.
+  list_open "$p" && die "close them first, then run: cl rm $p"
   read -rp "Type '$p' to move $d to the trash: " ans
   [[ $ans == "$p" ]] || die "cancelled"
   if [[ $OS == Darwin ]]; then

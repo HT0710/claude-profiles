@@ -62,7 +62,7 @@ If you cloned the repo, link the file instead of downloading it, so `git pull` k
 | `cl ls` | Prints the usage table with fresh numbers. The `open` column counts the Claude Code sessions running on each profile. |
 | `cl new <name>` | Creates `~/.claude-<name>` and opens it so you can log in. |
 | `cl sync [-n]` | Links missing shared files into every profile. `-n` only lists them. |
-| `cl rm <name>` | Moves a profile folder to the trash after you type its name. |
+| `cl rm <name>` | Moves a profile folder to the trash after you type its name. Stops if a session is still open on it. |
 | `cl swap <a> <b>` | Exchanges the logins of two profiles. Linux only. |
 | `cl bypass [on\|off]` | Shows or sets bypass mode. Also `b` in the menu. |
 | `cl ttl [5m\|1h\|default]` | Shows or sets the prompt cache TTL. Also `t` in the menu. |
