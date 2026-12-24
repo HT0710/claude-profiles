@@ -323,6 +323,10 @@ swap() {
     remote-settings.json remote-settings.json.synced-at; do
     xchg "$(dir_of "$a")/$f" "$(dir_of "$b")/$f"
   done
+  if [[ -f $CONF ]]; then
+    sed -e "s/^hold\.$a=/hold.$b=/;t" -e "s/^hold\.$b=/hold.$a=/" "$CONF" >"$CONF.tmp" && mv "$CONF.tmp" "$CONF" ||
+      die "logins swapped, but moving the holds failed: $CONF"
+  fi
   rm -f "$CACHE/$a.json" "$CACHE/$b.json"
   for p in "$a" "$b"; do
     echo "$p: $(jq -r '.oauthAccount.emailAddress // "?"' "$(cfg_of "$p")")"
