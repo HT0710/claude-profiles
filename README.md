@@ -107,7 +107,7 @@ A profile can use an OpenRouter API key instead of a claude.ai login. To set one
 
 - Before each launch and on `cl sync`, `settings.json` is rebuilt as main's settings plus `openrouter.json`, so changes to main's settings carry over. A `/model` choice saved in that profile is overwritten; put the model in `openrouter.json` instead.
 - `cl ls` shows the key's spend, limit and reset time from OpenRouter. The key is sent only on `curl`'s standard input, so it never shows in `ps`.
-- `★ best` and `cl auto` pick a key profile only when no account is usable now, because accounts are prepaid and a key is billed per use. An account whose 5-hour window resets within 30 minutes comes after the key. A key at its spend limit, or whose spend failed to load, is never picked.
+- `★ best` and `cl auto` pick a key profile only when no account is usable now, because accounts are prepaid and a key is billed per use. An account whose 5-hour window resets within 30 minutes comes after the key. A key at its spend limit, or whose spend failed to load, is never picked. With more than one key, the one with the most dollars left is picked, and a key with no limit comes first.
 
 ## Swap
 
