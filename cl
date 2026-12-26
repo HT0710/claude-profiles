@@ -154,19 +154,30 @@ fetch_all() {
   wait
 }
 
+# Prints dollar amount $1 ("$2497.80", "$2500") in cents.
+cents() {
+  local v=${1#\$}
+  [[ $v == *.* ]] && v=${v/./} || v+=00
+  echo $((10#$v))
+}
+
 # Prints the profile whose weekly usage would go to waste fastest, or nothing:
 # highest (weekly % left) / (hours to weekly reset), among those with >= 5% weekly left.
 # The 5-hour window only gates: at 80% or more, skip; if it resets within 30 minutes, keep as a fallback
 # used only when no profile is usable now.
 # Key profiles bill per use while accounts are prepaid, so a key is picked only when no account is usable now.
+# Among keys, the most dollars left wins; a key with no limit beats any limit.
 pick_best() {
-  local p pick="" score top=-1 late="" ltop=-1 keyp=""
+  local p pick="" score top=-1 late="" ltop=-1 keyp="" kleft left
   for p in $(profiles); do
     held "$p" && continue
     usage_of "$p"
     if [[ -f $(dir_of "$p")/$OVL ]]; then
-      # Only a key whose spend loaded and is under its limit.
-      if [[ -z $keyp && $err == '$'* ]] && { [[ $five == - ]] || ((five < 100)); }; then keyp=$p; fi
+      # Only a key whose spend loaded and is under its limit; negative spend would break cents.
+      if [[ $err == '$'* && $err != '$-'* ]] && { [[ $five == - ]] || ((five < 100)); }; then
+        if [[ $err == *' of $'* ]]; then left=${err#* of }; left=$(($(cents "${left%% *}") - $(cents "${err%% *}"))); else left=999999999999; fi
+        [[ -z $keyp ]] || ((left > kleft)) && keyp=$p kleft=$left
+      fi
       continue
     fi
     [[ $err == - && $five != - && $week != - && $ws != - ]] || continue
