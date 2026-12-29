@@ -5,7 +5,7 @@ set -uo pipefail
 
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cl"
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/cl/config"
-TTL=60
+TTL=${CL_USAGE_TTL:-60}
 OS=$(uname)
 FORCE=
 RESERVED=" main ls auto new sync rm swap bypass ttl hold release update help __names "
