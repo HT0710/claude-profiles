@@ -81,15 +81,15 @@ fetch() {
     ((exp / 1000 < $(date +%s))) && { echo '{"cl":"expired, open once"}' >"$f"; return; }
   fi
   # Token goes through stdin config so it never shows in `ps`.
-  code=$(curl -s --max-time 15 -o "$f.tmp" -w '%{http_code}' -K - https://api.anthropic.com/api/oauth/usage <<EOF
+  code=$(curl -s --max-time 15 -o "$f.$$" -w '%{http_code}' -K - https://api.anthropic.com/api/oauth/usage <<EOF
 header = "Authorization: Bearer $tok"
 header = "anthropic-beta: oauth-2025-04-20"
 EOF
   )
   if [[ $code == 200 ]]; then
-    mv "$f.tmp" "$f"
+    mv "$f.$$" "$f"
   else
-    rm -f "$f.tmp"
+    rm -f "$f.$$"
     # Keep the last good numbers; the unchanged mtime makes the next run retry.
     jq -e .five_hour "$f" >/dev/null 2>&1 || echo "{\"cl\":\"fetch failed (HTTP ${code:-none})\"}" >"$f"
   fi
@@ -100,17 +100,18 @@ fetch_key() {
   local f="$CACHE/$1.json" tok code
   tok=$(jq -r '.env.ANTHROPIC_AUTH_TOKEN // empty' "$(dir_of "$1")/$OVL")
   [[ -n $tok ]] || { echo '{"cl":"no key in '"$OVL"'"}' >"$f"; return; }
-  code=$(curl -s --max-time 15 -o "$f.tmp" -w '%{http_code}' -K - https://openrouter.ai/api/v1/key <<EOF
+  code=$(curl -s --max-time 15 -o "$f.$$" -w '%{http_code}' -K - https://openrouter.ai/api/v1/key <<EOF
 header = "Authorization: Bearer $tok"
 EOF
   )
   if [[ $code == 200 ]]; then
     # Keep only the numbers; the response also carries a masked key label.
-    jq '{data: (.data | {usage, limit, limit_remaining, limit_reset, effective_budget: {resets_at: .effective_budget.resets_at}})}' "$f.tmp" >"$f" || rm -f "$f"
-    rm -f "$f.tmp"
+    jq '{data: (.data | {usage, limit, limit_remaining, limit_reset, effective_budget: {resets_at: .effective_budget.resets_at}})}' "$f.$$" >"$f.$$.new" &&
+      mv "$f.$$.new" "$f" || rm -f "$f" "$f.$$.new"
+    rm -f "$f.$$"
   else
     # No stale numbers: a key that fails to load (revoked, offline) must not be picked.
-    rm -f "$f.tmp"
+    rm -f "$f.$$"
     echo "{\"cl\":\"fetch failed (HTTP ${code:-none})\"}" >"$f"
   fi
 }
@@ -399,8 +400,8 @@ mirror() {
   if [[ -f $dst/$OVL ]]; then
     echo "  build settings.json"
     # rm first: an old tmp file would keep its mode and ignore the umask.
-    [[ -n ${DRY:-} ]] || { rm -f "$dst/settings.json.tmp"; (umask 077; jq -s '.[0] * .[1]' "$src/settings.json" "$dst/$OVL" >"$dst/settings.json.tmp") &&
-      mv "$dst/settings.json.tmp" "$dst/settings.json"; } || { rm -f "$dst/settings.json.tmp"; return 1; }
+    [[ -n ${DRY:-} ]] || { rm -f "$dst/settings.json.$$"; (umask 077; jq -s '.[0] * .[1]' "$src/settings.json" "$dst/$OVL" >"$dst/settings.json.$$") &&
+      mv "$dst/settings.json.$$" "$dst/settings.json"; } || { rm -f "$dst/settings.json.$$"; return 1; }
   fi
   for path in "$src"/* "$src"/.[!.]*; do
     [[ -e $path || -L $path ]] || continue
@@ -408,7 +409,8 @@ mirror() {
     own "$name" && continue
     [[ -e $dst/$name || -L $dst/$name ]] && continue
     echo "  link $name"
-    [[ -n ${DRY:-} ]] || ln -s "$path" "$dst/$name" || return 1
+    # Another start may have made the link just now; -n keeps ln from writing into the folder it points to.
+    [[ -n ${DRY:-} ]] || ln -sn "$path" "$dst/$name" 2>/dev/null || [[ -L $dst/$name ]] || ln -sn "$path" "$dst/$name" || return 1
   done
 }
 
