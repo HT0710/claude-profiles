@@ -101,7 +101,7 @@ Claude Code's prompt cache belongs to one account, so changing accounts in the m
 
 - **How long:** the prompt cache TTL of that launch, counted from the last message in the folder. This is 5 minutes with `5m`, else 1 hour. A `promptCacheTtl` in `settings.json` is not read.
 - **When it moves on earlier:** the 5-hour window is at 80% or more, less than 5% of the week is left, or the profile is held. The usual pick applies then.
-- **Key profiles** are never kept, because they bill per use.
+- **Key profiles** are never kept, because they bill per use. Opening one leaves the folder on the account it had, and its messages count as use of the folder.
 - **Two accounts in one folder:** the one you opened last counts, even if the last message was in the other.
 
 `cl` saves the last profile of up to 200 folders in `~/.cache/cl/folders`. `cl swap` clears that list.

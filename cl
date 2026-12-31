@@ -168,6 +168,8 @@ remember() {
   local f=$CACHE/folders dir at ttl=3600
   dir=$(pwd -P)
   [[ $dir == *[$'\t\n']* ]] && return
+  # A key is never kept, so the folder stays on the account it had.
+  [[ -f $(dir_of "$1")/$OVL ]] && return
   # An hour is Claude Code's default on a subscription.
   # shortcut: promptCacheTtl in settings.json is not read, read it here if someone sets it there.
   [[ ${CLAUDE_CODE_PROMPT_CACHE_TTL:-} == 5m ]] && ttl=300
