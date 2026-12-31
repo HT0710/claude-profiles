@@ -58,7 +58,7 @@ If you cloned the repo, link the file instead of downloading it, so `git pull` k
 |---|---|
 | `cl` | Opens the menu. It reloads the usage table every 5 minutes, and `r` reloads it now. |
 | `cl <name> [args]` | Opens a profile. Extra arguments go to `claude`, so `cl c -r` resumes a session. |
-| `cl auto [args]` | Opens the best profile, as marked with `★ best`. |
+| `cl auto [args]` | Opens the best profile, as marked with `★ best`. In a folder you just worked in, that is the account you [last used there](#auto-in-the-same-folder). |
 | `cl ls` | Prints the usage table with fresh numbers. The `open` column counts the Claude Code sessions running on each profile. |
 | `cl new <name>` | Creates `~/.claude-<name>` and opens it so you can log in. |
 | `cl sync [-n]` | Links missing shared files into every profile. `-n` only lists them. |
@@ -94,6 +94,17 @@ Holds are saved in `~/.config/cl/config`.
 ## Bypass mode
 
 With `cl bypass on`, every launch from `cl` adds `--dangerously-skip-permissions`, so Claude Code runs commands and edits files without asking. The menu title shows `bypass on` in red while it is on. The setting is saved in `~/.config/cl/config` and is off until you turn it on.
+
+## Auto in the same folder
+
+Claude Code's prompt cache belongs to one account, so changing accounts in the middle of your work loses it. `★ best` and `cl auto` therefore stay on the account you last opened in the current folder while that cache can still be alive:
+
+- **How long:** the prompt cache TTL of that launch, counted from the last message in the folder. This is 5 minutes with `5m`, else 1 hour. A `promptCacheTtl` in `settings.json` is not read.
+- **When it moves on earlier:** the 5-hour window is at 80% or more, less than 5% of the week is left, or the profile is held. The usual pick applies then.
+- **Key profiles** are never kept, because they bill per use.
+- **Two accounts in one folder:** the one you opened last counts, even if the last message was in the other.
+
+`cl` saves the last profile of up to 200 folders in `~/.cache/cl/folders`. `cl swap` clears that list.
 
 ## Prompt cache TTL
 

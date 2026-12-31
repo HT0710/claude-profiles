@@ -20,7 +20,8 @@ usage() {
   cat <<'EOF'
 cl                  menu
 cl <name> [args]    open profile (main = ~/.claude), args go to claude
-cl auto [args]      open the profile with most room left
+cl auto [args]      open the profile last used in this folder while its prompt cache lives, else the one
+                    with most room left
                     --ttl 5m|1h before or right after the name or auto: prompt cache TTL for this run
 cl ls               usage table
 cl new <name>       create ~/.claude-<name>, then open it to log in
@@ -161,14 +162,45 @@ cents() {
   echo $((10#$v))
 }
 
-# Prints the profile whose weekly usage would go to waste fastest, or nothing:
+# Saves that profile $1 opens in this folder, as "<epoch> <cache seconds> <profile> <folder>" with tabs.
+# The epoch is when the folder moved to that profile, so opening it again keeps its cache.
+remember() {
+  local f=$CACHE/folders dir at ttl=3600
+  dir=$(pwd -P)
+  [[ $dir == *[$'\t\n']* ]] && return
+  # An hour is Claude Code's default on a subscription.
+  # shortcut: promptCacheTtl in settings.json is not read, read it here if someone sets it there.
+  [[ ${CLAUDE_CODE_PROMPT_CACHE_TTL:-} == 5m ]] && ttl=300
+  mkdir -p "$CACHE" && chmod 700 "$CACHE"
+  at=$(D=$dir P=$1 awk -F'\t' '$4 == ENVIRON["D"] && $3 == ENVIRON["P"] {print $1}' "$f" 2>/dev/null)
+  { D=$dir awk -F'\t' '$4 != ENVIRON["D"]' "$f" 2>/dev/null | tail -n 199
+    printf '%s\t%s\t%s\t%s\n' "${at:-$(date +%s)}" "$ttl" "$1" "$dir"; } >"$f.$$" && mv -f "$f.$$" "$f"
+}
+
+# Prints the profile last opened in this folder while its prompt cache can still be alive, or nothing.
+# claude replaces cl at launch, so the folder's newest transcript tells when it was last used.
+# With two profiles open in one folder, that transcript can be the other one's.
+kept() {
+  local dir at ttl p f used
+  dir=$(pwd -P)
+  IFS=$'\t' read -r at ttl p < <(D=$dir awk -F'\t' -v OFS='\t' '$4 == ENVIRON["D"] {print $1, $2, $3}' "$CACHE/folders" 2>/dev/null) || return
+  f=$(ls -t "$(dir_of "$p")/projects/${dir//[^a-zA-Z0-9]/-}"/*.jsonl 2>/dev/null | head -n 1)
+  [[ -n $f ]] || return
+  used=$(mtime "$f")
+  # An older transcript is from before the folder moved to this profile.
+  ((used >= at && $(date +%s) - used < ttl)) && echo "$p"
+}
+
+# Prints the account kept() names if it has room by the gates below, so work in a folder stays on one cache.
+# Else prints the profile whose weekly usage would go to waste fastest, or nothing:
 # highest (weekly % left) / (hours to weekly reset), among those with >= 5% weekly left.
 # The 5-hour window only gates: at 80% or more, skip; if it resets within 30 minutes, keep as a fallback
 # used only when no profile is usable now.
 # Key profiles bill per use while accounts are prepaid, so a key is picked only when no account is usable now.
 # Among keys, the most dollars left wins; a key with no limit beats any limit.
 pick_best() {
-  local p pick="" score top=-1 late="" ltop=-1 keyp="" kleft left
+  local p pick="" score top=-1 late="" ltop=-1 keyp="" kleft left last
+  last=$(kept)
   for p in $(profiles); do
     held "$p" && continue
     usage_of "$p"
@@ -187,6 +219,9 @@ pick_best() {
     score=$(((100 - week) * 360000 / ws))
     if ((five >= 80)); then
       [[ $fs != - ]] && ((fs <= 1800 && score > ltop)) && late=$p ltop=$score
+    elif [[ $p == "$last" ]]; then
+      echo "$p"
+      return
     elif ((score > top)); then
       pick=$p top=$score
     fi
@@ -338,7 +373,8 @@ swap() {
     sed -e "s/^hold\.$a=/hold.$b=/;t" -e "s/^hold\.$b=/hold.$a=/" "$CONF" >"$CONF.tmp" && mv "$CONF.tmp" "$CONF" ||
       die "logins swapped, but moving the holds failed: $CONF"
   fi
-  rm -f "$CACHE/$a.json" "$CACHE/$b.json"
+  # A cache belongs to the login, so no folder keeps its profile.
+  rm -f "$CACHE/$a.json" "$CACHE/$b.json" "$CACHE/folders"
   for p in "$a" "$b"; do
     echo "$p: $(jq -r '.oauthAccount.emailAddress // "?"' "$(cfg_of "$p")")"
   done
@@ -529,6 +565,8 @@ launch() {
   elif [[ -z ${CLAUDE_CODE_PROMPT_CACHE_TTL:-} && -n $(ttl_conf) ]]; then
     export CLAUDE_CODE_PROMPT_CACHE_TTL=$(ttl_conf)
   fi
+  # A failed save must not stop the launch.
+  remember "$p" 2>/dev/null
   if bypass_on; then
     local a flag=--dangerously-skip-permissions
     for a in "$@"; do [[ $a == "$flag" ]] && flag=; done
